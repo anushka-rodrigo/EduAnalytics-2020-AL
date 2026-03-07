@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2020 A/L Student Performance Analytics</title>
+    <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@300;400;600;700&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #13131a;
+            --bg-card: #1a1a24;
+            --accent-primary: #00d4ff;
+            --accent-secondary: #ff3366;
+            --accent-tertiary: #ffd93d;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0b8;
+            --text-muted: #6b6b80;
+            --border: #2a2a38;
+            --success: #00ff88;
+            --warning: #ffaa00;
+            --error: #ff4455;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 20% 20%, rgba(0, 212, 255, 0.03) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(255, 51, 102, 0.03) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 3rem 2rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        header {
+            margin-bottom: 4rem;
+            animation: fadeInDown 0.8s ease-out;
+        }
+
+        h1 {
+            font-family: 'Crimson Pro', serif;
+            font-size: clamp(2.5rem, 6vw, 5rem);
+            font-weight: 700;
+            line-height: 1.1;
+            margin-bottom: 1rem;
+            background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        .hero-stat {
+            display: inline-block;
+            margin-top: 1.5rem;
+            padding: 1.5rem 2.5rem;
+            background: linear-gradient(135deg, var(--bg-card) 0%, rgba(0, 212, 255, 0.05) 100%);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+        }
+
+        .hero-stat-value {
+            font-size: 3rem;
+            font-weight: 700;
+            color: var(--accent-primary);
+            font-family: 'Crimson Pro', serif;
+        }
+
+        .hero-stat-label {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .upload-container {
+            margin-top: 2rem;
+        }
+
+        .upload-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1.2rem 2rem;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            color: var(--bg-primary);
+            font-weight: 600;
+            font-size: 1rem;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: none;
+            box-shadow: 0 10px 30px rgba(0, 212, 255, 0.3);
+        }
+
+        .upload-label:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 40px rgba(0, 212, 255, 0.4);
+        }
+
+        .upload-label svg {
+            width: 24px;
+            height: 24px;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 2rem;
+            margin-bottom: 2rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+
+        .dashboard-grid.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            border-color: var(--accent-primary);
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px rgba(0, 212, 255, 0.1);
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary), var(--accent-tertiary));
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .card:hover::before {
+            opacity: 1;
+        }
+
+        .card-title {
+            font-family: 'Crimson Pro', serif;
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+            color: var(--text-primary);
+        }
+
+        .card-subtitle {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-value {
+            font-size: 3rem;
+            font-weight: 700;
+            font-family: 'Crimson Pro', serif;
+            margin: 1rem 0;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 1rem;
+        }
+
+        .chart-container-tall {
+            height: 400px;
+        }
+
+        .col-4 { grid-column: span 4; }
+        .col-6 { grid-column: span 6; }
+        .col-8 { grid-column: span 8; }
+        .col-12 { grid-column: span 12; }
+
+        .performance-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .performance-item {
+            padding: 1.5rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .performance-item:hover {
+            background: rgba(0, 212, 255, 0.05);
+            border-color: var(--accent-primary);
+        }
+
+        .performance-label {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+        }
+
+        .performance-value {
+            font-size: 2rem;
+            font-weight: 700;
+            font-family: 'Crimson Pro', serif;
+        }
+
+        .performance-bar {
+            height: 4px;
+            background: var(--border);
+            border-radius: 2px;
+            margin-top: 1rem;
+            overflow: hidden;
+        }
+
+        .performance-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+            transition: width 1s ease-out;
+            width: 0%;
+        }
+
+        .grade-table {
+            width: 100%;
+            margin-top: 1rem;
+            border-collapse: separate;
+            border-spacing: 0 0.5rem;
+        }
+
+        .grade-table td {
+            padding: 1rem;
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .grade-table td:first-child {
+            border-left: 1px solid var(--border);
+            border-radius: 8px 0 0 8px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent-primary);
+            font-weight: 600;
+        }
+
+        .grade-table td:last-child {
+            border-right: 1px solid var(--border);
+            border-radius: 0 8px 8px 0;
+            font-weight: 600;
+        }
+
+        .grade-table tr:hover td {
+            background: rgba(0, 212, 255, 0.05);
+            border-color: var(--accent-primary);
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @media (max-width: 1024px) {
+            .col-4, .col-6, .col-8 {
+                grid-column: span 12;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 2rem 1rem;
+            }
+            .performance-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--accent-primary);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="subtitle">Advanced Level Examination — 2020</div>
+            <h1>Student Performance<br>Analytics Dashboard</h1>
+            
+            <div class="upload-container">
+                <label for="csvFile" class="upload-label">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                    <span id="fileName">Upload CSV File</span>
+                </label>
+                <input type="file" id="csvFile" accept=".csv" style="display: none;">
+            </div>
+
+            <div class="hero-stat" id="heroStat" style="display: none;">
+                <div class="hero-stat-value" id="totalStudents">0</div>
+                <div class="hero-stat-label">Total Students Analyzed</div>
+            </div>
+        </header>
+
+        <div class="dashboard-grid" id="dashboardGrid">
+            <!-- Pass Rate Overview -->
+            <div class="card col-4">
+                <div class="card-subtitle">Overall Pass Rate</div>
+                <div class="stat-value" id="passRate" style="color: var(--success);">0%</div>
+                <div class="stat-label" id="passLabel">0 students passed all subjects</div>
+                <div class="chart-container">
+                    <canvas id="passStatusChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Performance Distribution -->
+            <div class="card col-4">
+                <div class="card-subtitle">Performance Distribution</div>
+                <div class="stat-value" id="weakRate" style="color: var(--accent-tertiary);">0%</div>
+                <div class="stat-label">Weak performance category</div>
+                <div class="chart-container">
+                    <canvas id="performanceChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Z-Score Statistics -->
+            <div class="card col-4">
+                <div class="card-subtitle">Z-Score Statistics</div>
+                <div class="stat-value" id="meanZScore" style="color: var(--accent-primary);">0.00</div>
+                <div class="stat-label">Mean Z-Score</div>
+                <div class="performance-grid">
+                    <div class="performance-item">
+                        <div class="performance-label">Median</div>
+                        <div class="performance-value" id="medianZScore" style="font-size: 1.5rem; color: var(--accent-primary);">0.00</div>
+                    </div>
+                    <div class="performance-item">
+                        <div class="performance-label">Std Dev</div>
+                        <div class="performance-value" id="stdZScore" style="font-size: 1.5rem; color: var(--accent-secondary);">0.00</div>
+                    </div>
+                    <div class="performance-item">
+                        <div class="performance-label">Minimum</div>
+                        <div class="performance-value" id="minZScore" style="font-size: 1.5rem; color: var(--error);">0.00</div>
+                    </div>
+                    <div class="performance-item">
+                        <div class="performance-label">Maximum</div>
+                        <div class="performance-value" id="maxZScore" style="font-size: 1.5rem; color: var(--success);">0.00</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stream Distribution -->
+            <div class="card col-8">
+                <h2 class="card-title">Student Distribution by Academic Stream</h2>
+                <div class="chart-container chart-container-tall">
+                    <canvas id="streamChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Gender Distribution -->
+            <div class="card col-4">
+                <h2 class="card-title">Gender Distribution</h2>
+                <div class="chart-container">
+                    <canvas id="genderChart"></canvas>
+                </div>
+                <div style="margin-top: 1.5rem;">
+                    <div class="performance-item" style="margin-bottom: 1rem;">
+                        <div class="performance-label">Female Students</div>
+                        <div class="performance-value" id="femaleCount" style="font-size: 1.8rem; color: var(--accent-secondary);">0</div>
+                        <div class="performance-bar">
+                            <div class="performance-bar-fill" id="femaleBar" style="background: var(--accent-secondary);"></div>
+                        </div>
+                    </div>
+                    <div class="performance-item">
+                        <div class="performance-label">Male Students</div>
+                        <div class="performance-value" id="maleCount" style="font-size: 1.8rem; color: var(--accent-primary);">0</div>
+                        <div class="performance-bar">
+                            <div class="performance-bar-fill" id="maleBar" style="background: var(--accent-primary);"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stream Performance Comparison -->
+            <div class="card col-12">
+                <h2 class="card-title">Average Z-Score Performance by Stream</h2>
+                <div class="chart-container chart-container-tall">
+                    <canvas id="streamPerformanceChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Top Grade Combinations -->
+            <div class="card col-6">
+                <h2 class="card-title">Top 10 Grade Combinations</h2>
+                <table class="grade-table">
+                    <tbody id="gradeTable"></tbody>
+                </table>
+            </div>
+
+            <!-- Syllabus Distribution -->
+            <div class="card col-6">
+                <h2 class="card-title">Syllabus Type Distribution</h2>
+                <div class="chart-container">
+                    <canvas id="syllabusChart"></canvas>
+                </div>
+                <div style="margin-top: 2rem;">
+                    <div class="performance-item" style="margin-bottom: 1rem;">
+                        <div class="performance-label">New Syllabus</div>
+                        <div class="performance-value" id="newSyllabusCount" style="font-size: 2rem; color: var(--accent-primary);">0</div>
+                        <div id="newSyllabusPercent" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem;">0% of total students</div>
+                    </div>
+                    <div class="performance-item">
+                        <div class="performance-label">Old Syllabus</div>
+                        <div class="performance-value" id="oldSyllabusCount" style="font-size: 2rem; color: var(--accent-secondary);">0</div>
+                        <div id="oldSyllabusPercent" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem;">0% of total students</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        Chart.defaults.color = '#a0a0b8';
+        Chart.defaults.borderColor = '#2a2a38';
+        Chart.defaults.font.family = "'DM Sans', sans-serif";
+
+        let charts = {};
+
+        function processCSVData(csvData) {
+            console.log('Processing CSV data...', csvData.length, 'rows');
+            
+            const data = {
+                streams: {},
+                passStatus: {},
+                performance: {},
+                gender: {},
+                syllabus: {},
+                gradeCombos: {},
+                streamPerformance: {},
+                zscores: []
+            };
+
+            csvData.forEach(row => {
+                if (row.stream) data.streams[row.stream] = (data.streams[row.stream] || 0) + 1;
+                if (row.pass_status) data.passStatus[row.pass_status] = (data.passStatus[row.pass_status] || 0) + 1;
+                if (row.performance_level) data.performance[row.performance_level] = (data.performance[row.performance_level] || 0) + 1;
+                if (row.gender) data.gender[row.gender] = (data.gender[row.gender] || 0) + 1;
+                if (row.syllabus) data.syllabus[row.syllabus] = (data.syllabus[row.syllabus] || 0) + 1;
+                if (row.grade_combo) data.gradeCombos[row.grade_combo] = (data.gradeCombos[row.grade_combo] || 0) + 1;
+
+                if (row.Zscore && row.stream && !isNaN(parseFloat(row.Zscore))) {
+                    if (!data.streamPerformance[row.stream]) {
+                        data.streamPerformance[row.stream] = { sum: 0, count: 0 };
+                    }
+                    data.streamPerformance[row.stream].sum += parseFloat(row.Zscore);
+                    data.streamPerformance[row.stream].count += 1;
+                    data.zscores.push(parseFloat(row.Zscore));
+                }
+            });
+
+            Object.keys(data.streamPerformance).forEach(stream => {
+                const avg = data.streamPerformance[stream].sum / data.streamPerformance[stream].count;
+                data.streamPerformance[stream] = avg;
+            });
+
+            data.streamPerformance = Object.fromEntries(
+                Object.entries(data.streamPerformance).sort((a, b) => b[1] - a[1])
+            );
+
+            const sortedGrades = Object.entries(data.gradeCombos)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 10);
+            data.gradeCombos = Object.fromEntries(sortedGrades);
+
+            const sortedZscores = [...data.zscores].sort((a, b) => a - b);
+            data.zscoreStats = {
+                mean: data.zscores.reduce((a, b) => a + b, 0) / data.zscores.length,
+                median: sortedZscores[Math.floor(sortedZscores.length / 2)],
+                min: Math.min(...data.zscores),
+                max: Math.max(...data.zscores),
+                std: Math.sqrt(data.zscores.reduce((sq, n) => {
+                    const mean = data.zscores.reduce((a, b) => a + b, 0) / data.zscores.length;
+                    return sq + Math.pow(n - mean, 2);
+                }, 0) / data.zscores.length)
+            };
+
+            data.totalStudents = csvData.length;
+            data.passRate = ((data.passStatus['Passed All Subjects'] || 0) / data.totalStudents * 100).toFixed(1);
+
+            console.log('Processed data:', data);
+            return data;
+        }
+
+        function updateStatistics(data) {
+            console.log('Updating statistics...');
+            
+            document.getElementById('totalStudents').textContent = data.totalStudents.toLocaleString();
+            document.getElementById('passRate').textContent = data.passRate + '%';
+            document.getElementById('passLabel').textContent = `${(data.passStatus['Passed All Subjects'] || 0).toLocaleString()} students passed all subjects`;
+            
+            const weakPercentage = ((data.performance['Weak'] || 0) / data.totalStudents * 100).toFixed(1);
+            document.getElementById('weakRate').textContent = weakPercentage + '%';
+            
+            document.getElementById('meanZScore').textContent = data.zscoreStats.mean.toFixed(2);
+            document.getElementById('medianZScore').textContent = data.zscoreStats.median.toFixed(2);
+            document.getElementById('stdZScore').textContent = data.zscoreStats.std.toFixed(2);
+            document.getElementById('minZScore').textContent = data.zscoreStats.min.toFixed(2);
+            document.getElementById('maxZScore').textContent = data.zscoreStats.max.toFixed(2);
+            
+            document.getElementById('femaleCount').textContent = (data.gender['female'] || 0).toLocaleString();
+            document.getElementById('maleCount').textContent = (data.gender['male'] || 0).toLocaleString();
+            
+            const femalePct = ((data.gender['female'] || 0) / data.totalStudents * 100).toFixed(0);
+            const malePct = ((data.gender['male'] || 0) / data.totalStudents * 100).toFixed(0);
+            
+            setTimeout(() => {
+                document.getElementById('femaleBar').style.width = femalePct + '%';
+                document.getElementById('maleBar').style.width = malePct + '%';
+            }, 500);
+            
+            document.getElementById('newSyllabusCount').textContent = (data.syllabus['new'] || 0).toLocaleString();
+            document.getElementById('oldSyllabusCount').textContent = (data.syllabus['old'] || 0).toLocaleString();
+            
+            const newPct = ((data.syllabus['new'] || 0) / data.totalStudents * 100).toFixed(1);
+            const oldPct = ((data.syllabus['old'] || 0) / data.totalStudents * 100).toFixed(1);
+            
+            document.getElementById('newSyllabusPercent').textContent = `${newPct}% of total students`;
+            document.getElementById('oldSyllabusPercent').textContent = `${oldPct}% of total students`;
+            
+            const gradeTable = document.getElementById('gradeTable');
+            gradeTable.innerHTML = '';
+            Object.entries(data.gradeCombos).forEach(([grade, count]) => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td style="width: 30%;">${grade}</td>
+                    <td style="text-align: right;">${count.toLocaleString()} students</td>
+                `;
+                gradeTable.appendChild(row);
+            });
+        }
+
+        function createCharts(data) {
+            console.log('Creating charts...');
+            
+            // Destroy existing charts
+            Object.values(charts).forEach(chart => chart.destroy());
+            charts = {};
+
+            charts.passStatus = new Chart(document.getElementById('passStatusChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(data.passStatus),
+                    datasets: [{
+                        data: Object.values(data.passStatus),
+                        backgroundColor: [
+                            'rgba(0, 255, 136, 0.8)',
+                            'rgba(255, 170, 0, 0.8)',
+                            'rgba(255, 68, 85, 0.8)'
+                        ],
+                        borderWidth: 2,
+                        borderColor: '#1a1a24'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { padding: 15, font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+
+            charts.performance = new Chart(document.getElementById('performanceChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(data.performance),
+                    datasets: [{
+                        data: Object.values(data.performance),
+                        backgroundColor: [
+                            'rgba(255, 68, 85, 0.8)',
+                            'rgba(255, 211, 61, 0.8)',
+                            'rgba(0, 212, 255, 0.8)',
+                            'rgba(0, 255, 136, 0.8)'
+                        ],
+                        borderWidth: 2,
+                        borderColor: '#1a1a24'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { padding: 15, font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+
+            charts.stream = new Chart(document.getElementById('streamChart'), {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(data.streams),
+                    datasets: [{
+                        label: 'Number of Students',
+                        data: Object.values(data.streams),
+                        backgroundColor: 'rgba(0, 212, 255, 0.8)',
+                        borderColor: 'rgba(0, 212, 255, 1)',
+                        borderWidth: 1,
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#2a2a38' }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 10 } }
+                        }
+                    }
+                }
+            });
+
+            charts.gender = new Chart(document.getElementById('genderChart'), {
+                type: 'pie',
+                data: {
+                    labels: ['Female', 'Male'],
+                    datasets: [{
+                        data: [data.gender.female || 0, data.gender.male || 0],
+                        backgroundColor: [
+                            'rgba(255, 51, 102, 0.8)',
+                            'rgba(0, 212, 255, 0.8)'
+                        ],
+                        borderWidth: 2,
+                        borderColor: '#1a1a24'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { padding: 15, font: { size: 12 } }
+                        }
+                    }
+                }
+            });
+
+            charts.streamPerformance = new Chart(document.getElementById('streamPerformanceChart'), {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(data.streamPerformance),
+                    datasets: [{
+                        label: 'Average Z-Score',
+                        data: Object.values(data.streamPerformance),
+                        backgroundColor: Object.values(data.streamPerformance).map(v => 
+                            v >= 0.5 ? 'rgba(0, 255, 136, 0.8)' : 
+                            v >= 0 ? 'rgba(0, 212, 255, 0.8)' : 
+                            'rgba(255, 51, 102, 0.8)'
+                        ),
+                        borderWidth: 1,
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: '#2a2a38' } },
+                        y: { grid: { display: false } }
+                    }
+                }
+            });
+
+            charts.syllabus = new Chart(document.getElementById('syllabusChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['New Syllabus', 'Old Syllabus'],
+                    datasets: [{
+                        data: [data.syllabus.new || 0, data.syllabus.old || 0],
+                        backgroundColor: [
+                            'rgba(0, 212, 255, 0.8)',
+                            'rgba(255, 51, 102, 0.8)'
+                        ],
+                        borderWidth: 2,
+                        borderColor: '#1a1a24'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { padding: 15, font: { size: 12 } }
+                        }
+                    }
+                }
+            });
+
+            console.log('Charts created successfully');
+        }
+
+        function loadCSV(file) {
+            console.log('Loading CSV file:', file.name);
+            
+            Papa.parse(file, {
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    console.log('CSV parsed successfully');
+                    const processedData = processCSVData(results.data);
+                    updateStatistics(processedData);
+                    createCharts(processedData);
+                    
+                    document.getElementById('dashboardGrid').classList.add('active');
+                    document.getElementById('heroStat').style.display = 'inline-block';
+                },
+                error: function(error) {
+                    console.error('Error parsing CSV:', error);
+                    alert('Error parsing CSV file: ' + error.message);
+                }
+            });
+        }
+
+        document.getElementById('csvFile').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                console.log('File selected:', file.name);
+                document.getElementById('fileName').textContent = file.name;
+                loadCSV(file);
+            }
+        });
+    </script>
+</body>
+</html>
