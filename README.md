@@ -103,4 +103,10 @@ An interactive **frontend dashboard** was developed using **HTML, CSS, and JavaS
 
 ---
 
-EduAnalytics 2020 AL
+## License
+
+This project is licensed under the Creative Commons Attribution-NonCommercial 4.0 International License.
+
+You are free to view and learn from the code, but you may not use this project for commercial purposes.
+
+See the [LICENSE](LICENSE.md) file for full details.
